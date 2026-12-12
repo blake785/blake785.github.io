@@ -12,7 +12,7 @@ function renderHome() {
     <div class="screen">
       <h1>Enter Equipment</h1>
       <input id="model" placeholder="Model Number" />
-      <input id="serial" placeholder="Serial Number" />
+      <input id="serial" placeholder="Serial Number (optional)" />
       <button class="btn btn-primary" onclick="startDiagnostic()">Start Guided Diagnostic</button>
     </div>`;
 }
@@ -20,7 +20,7 @@ function renderHome() {
 function startDiagnostic() {
   state.model = document.getElementById('model').value.trim().toUpperCase();
   state.serial = document.getElementById('serial').value.trim().toUpperCase();
-  if (!state.model || !state.serial) { alert('Enter model and serial'); return; }
+  if (!state.model) { alert('Please enter a model number.'); return; }
   state.history = [];
   state.currentStep = null;
   window.location.hash = '#diagnostic';
@@ -38,7 +38,7 @@ async function getNextStep(history, model, serial) {
     return await res.json();
   } catch {
     return {
-      question: `Equipment: ${model} / ${serial}\nWhat is the main symptom?`,
+      question: `Equipment: ${model}${serial ? ' / ' + serial : ''}\nWhat is the main symptom?`,
       options: ['No cooling', 'No heat', 'Error code', 'Other']
     };
   }
@@ -57,16 +57,21 @@ async function renderDiagnostic() {
     ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>`
     : '';
 
+  const equipTag = state.serial
+    ? `${state.model} • ${state.serial}`
+    : state.model;
+
   app.innerHTML = `
     <header>Guided Troubleshooting</header>
     <div class="screen">
-      <div class="equipment-tag">${state.model} • ${state.serial}</div>
+      <div class="equipment-tag">${equipTag}</div>
       <h1 style="white-space:pre-line;">${step.question}</h1>
       ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
       <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
         ${backButton}
         <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
         <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
+        <button class="btn btn-secondary" onclick="showWarranty()">Warranty</button>
       </div>
     </div>`;
 }
@@ -95,11 +100,20 @@ function goBack() {
 function showMapping() {
   const path = [
     `Model: ${state.model}`,
-    `Serial: ${state.serial}`,
+    state.serial ? `Serial: ${state.serial}` : 'Serial: (not entered)',
     ...state.history.map((h, i) => `${i + 1}. ${h.question} → ${h.answer}`)
   ];
   const current = state.currentStep ? `\n\nCurrent: ${state.currentStep.question}` : '';
   alert('Diagnostic Path:\n\n' + path.join('\n') + current);
+}
+
+function showWarranty() {
+  if (!state.serial) {
+    alert('Enter a serial number on the home screen to check warranty information.');
+    return;
+  }
+  // Placeholder – can later call a real warranty API or the AI
+  alert(`Warranty lookup for:\nModel: ${state.model}\nSerial: ${state.serial}\n\n(Warranty details will appear here once connected to a lookup service.)`);
 }
 
 window.addEventListener('hashchange', render);
