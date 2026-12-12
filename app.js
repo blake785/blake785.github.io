@@ -22,6 +22,7 @@ function startDiagnostic() {
   state.serial = document.getElementById('serial').value.trim().toUpperCase();
   if (!state.model || !state.serial) { alert('Enter model and serial'); return; }
   state.history = [];
+  state.currentStep = null;
   window.location.hash = '#diagnostic';
 }
 
