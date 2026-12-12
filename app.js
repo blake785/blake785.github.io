@@ -10,9 +10,15 @@ function renderHome() {
   app.innerHTML = `
     <header>Climate Masters Diagnostic</header>
     <div class="screen">
-      <h1>Enter Equipment</h1>
-      <input id="model" placeholder="Model Number" />
-      <input id="serial" placeholder="Serial Number (optional)" />
+      <h1>Equipment Information</h1>
+      <p class="subtitle">Enter the model number to begin. Serial is optional but improves accuracy.</p>
+
+      <label class="field-label">Model Number</label>
+      <input id="model" placeholder="e.g. GSXC160481" autocomplete="off" />
+
+      <label class="field-label">Serial Number <span class="optional">(optional)</span></label>
+      <input id="serial" placeholder="e.g. 2302058583" autocomplete="off" />
+
       <button class="btn btn-primary" onclick="startDiagnostic()">Start Guided Diagnostic</button>
     </div>`;
 }
@@ -45,7 +51,7 @@ async function getNextStep(history, model, serial) {
 }
 
 async function renderDiagnostic() {
-  app.innerHTML = '<header>Guided Troubleshooting</header><div class="screen"><div class="loading"><div class="spinner"></div>Loading...</div></div>';
+  app.innerHTML = '<header>Guided Troubleshooting</header><div class="screen"><div class="loading"><div class="spinner"></div>Analyzing...</div></div>';
 
   let step = state.currentStep;
   if (!step) {
@@ -57,9 +63,7 @@ async function renderDiagnostic() {
     ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>`
     : '';
 
-  const equipTag = state.serial
-    ? `${state.model} • ${state.serial}`
-    : state.model;
+  const equipTag = state.serial ? `${state.model} • ${state.serial}` : state.model;
 
   app.innerHTML = `
     <header>Guided Troubleshooting</header>
@@ -67,7 +71,7 @@ async function renderDiagnostic() {
       <div class="equipment-tag">${equipTag}</div>
       <h1 style="white-space:pre-line;">${step.question}</h1>
       ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
-      <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
+      <div style="display:flex; gap:10px; margin-top:24px; flex-wrap:wrap;">
         ${backButton}
         <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
         <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
@@ -89,10 +93,7 @@ function selectOption(opt) {
 function goBack() {
   if (state.history.length > 0) {
     const previous = state.history.pop();
-    state.currentStep = {
-      question: previous.question,
-      options: previous.options
-    };
+    state.currentStep = { question: previous.question, options: previous.options };
     renderDiagnostic();
   }
 }
@@ -109,11 +110,10 @@ function showMapping() {
 
 function showWarranty() {
   if (!state.serial) {
-    alert('Enter a serial number on the home screen to check warranty information.');
+    alert('Enter a serial number to check warranty information.');
     return;
   }
-  // Placeholder – can later call a real warranty API or the AI
-  alert(`Warranty lookup for:\nModel: ${state.model}\nSerial: ${state.serial}\n\n(Warranty details will appear here once connected to a lookup service.)`);
+  alert(`Warranty lookup\nModel: ${state.model}\nSerial: ${state.serial}\n\n(Warranty details will appear here once a lookup service is connected.)`);
 }
 
 window.addEventListener('hashchange', render);
