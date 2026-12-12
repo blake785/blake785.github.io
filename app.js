@@ -77,15 +77,48 @@ function startDiagnostic() {
 // ============================================================
 
 async function getNextStep(history, model, serial) {
-  // TODO: Replace this mock with a real API call
-  // Example shape for the request:
-  // const response = await fetch('/api/diagnostic', {
-  //   method: 'POST',
-  //   headers: { 'Content-Type': 'application/json' },
-  //   body: JSON.stringify({ model, serial, history })
-  // });
-  // return await response.json(); // expects { question, options: [] }
+  const API_URL = 'https://cm-diagnostic-ai.blake-b48.workers.dev/';
 
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, serial, history })
+    });
+
+    if (!response.ok) throw new Error('API error');
+    const data = await response.json();
+    return data;
+  } catch (err) {
+    console.warn('Using mock AI:', err);
+    await new Promise(r => setTimeout(r, 600));
+
+    if (history.length === 0) {
+      return {
+        question: `Equipment identified: ${model} / ${serial}\n\nWhat is the main symptom?`,
+        options: ['No cooling', 'No heat', 'Error code / LED flash', 'Short cycling', 'Other']
+      };
+    }
+
+    const last = history[history.length - 1].answer;
+    if (last.includes('No cooling')) {
+      return {
+        question: 'Does the outdoor unit fan run when the thermostat calls for cooling?',
+        options: ['Yes', 'No', 'Not sure']
+      };
+    }
+    if (last.includes('Error code')) {
+      return {
+        question: 'Check the 7-segment LED on the control board. What does it show?',
+        options: ['IdL (Idle)', 'Error code (I will enter it next)', 'Blank / no display']
+      };
+    }
+    return {
+      question: 'Based on the manufacturer service manual for this model, the next recommended check is pressure and temperature readings. Continue?',
+      options: ['Yes, continue', 'I need more guidance', 'Problem resolved']
+    };
+  }
+}
   await new Promise(r => setTimeout(r, 700));
 
   if (history.length === 0) {
