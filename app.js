@@ -1,4 +1,4 @@
-let state = { model: '', serial: '', history: [], currentStep: null };
+let state = { model: '', serial: '', homeowner: '', manufacturer: '', history: [], currentStep: null };
 const app = document.getElementById('app');
 
 function render() {
@@ -11,7 +11,7 @@ function renderHome() {
     <header>Climate Masters Diagnostic</header>
     <div class="screen">
       <h1>Equipment Information</h1>
-      <p class="subtitle">Enter the model number to begin. Serial is optional but improves accuracy.</p>
+      <p class="subtitle">Enter the model number to begin. Serial is optional but improves accuracy and enables warranty lookup.</p>
 
       <label class="field-label">Model Number</label>
       <input id="model" placeholder="e.g. GSXC160481" autocomplete="off" />
@@ -27,6 +27,15 @@ function startDiagnostic() {
   state.model = document.getElementById('model').value.trim().toUpperCase();
   state.serial = document.getElementById('serial').value.trim().toUpperCase();
   if (!state.model) { alert('Please enter a model number.'); return; }
+
+  if (state.serial) {
+    state.homeowner = prompt("Homeowner's Last Name (for ECMDI warranty):") || '';
+    state.manufacturer = prompt("Manufacturer (e.g. Goodman, Daikin, Amana):") || '';
+  } else {
+    state.homeowner = '';
+    state.manufacturer = '';
+  }
+
   state.history = [];
   state.currentStep = null;
   window.location.hash = '#diagnostic';
@@ -38,7 +47,13 @@ async function getNextStep(history, model, serial) {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, serial, history })
+      body: JSON.stringify({ 
+        model, 
+        serial, 
+        homeowner: state.homeowner, 
+        manufacturer: state.manufacturer,
+        history 
+      })
     });
     if (!res.ok) throw new Error();
     return await res.json();
@@ -102,18 +117,29 @@ function showMapping() {
   const path = [
     `Model: ${state.model}`,
     state.serial ? `Serial: ${state.serial}` : 'Serial: (not entered)',
+    state.homeowner ? `Homeowner: ${state.homeowner}` : '',
+    state.manufacturer ? `Manufacturer: ${state.manufacturer}` : '',
     ...state.history.map((h, i) => `${i + 1}. ${h.question} → ${h.answer}`)
-  ];
+  ].filter(Boolean);
   const current = state.currentStep ? `\n\nCurrent: ${state.currentStep.question}` : '';
   alert('Diagnostic Path:\n\n' + path.join('\n') + current);
 }
 
 function showWarranty() {
   if (!state.serial) {
-    alert('Enter a serial number to check warranty information.');
+    alert('Enter a serial number to check warranty.');
     return;
   }
-  alert(`Warranty lookup\nModel: ${state.model}\nSerial: ${state.serial}\n\n(Warranty details will appear here once a lookup service is connected.)`);
+  const info = [
+    `Model: ${state.model}`,
+    `Serial: ${state.serial}`,
+    state.homeowner ? `Homeowner: ${state.homeowner}` : 'Homeowner: (not entered)',
+    state.manufacturer ? `Manufacturer: ${state.manufacturer}` : 'Manufacturer: (not entered)',
+    '',
+    'The Field Diagnostic Bot can run an ECMDI warranty lookup with this information.',
+    'Tap an option in the diagnostic flow or ask the bot directly.'
+  ].join('\n');
+  alert(info);
 }
 
 window.addEventListener('hashchange', render);
