@@ -1,4 +1,4 @@
-let state = { model: '', serial: '', homeowner: '', manufacturer: '', history: [], currentStep: null, warrantyInfo: '' };
+let state = { model: '', serial: '', homeowner: '', manufacturer: '', history: [], currentStep: null, warrantyInfo: '', showOther: false };
 const app = document.getElementById('app');
 
 function render() {
@@ -34,6 +34,7 @@ function startDiagnostic() {
   state.history = [];
   state.currentStep = null;
   state.warrantyInfo = '';
+  state.showOther = false;
   window.location.hash = '#diagnostic';
 }
 
@@ -62,8 +63,18 @@ async function renderDiagnostic() {
     step = await getNextStep(state.history, state.model, state.serial);
     state.currentStep = step;
   }
+
+  // Always add "Other" if it isn't already there
+  const options = step.options.includes('Other') ? step.options : [...step.options, 'Other'];
+
   const backButton = state.history.length > 0 ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>` : '';
   const equipTag = state.serial ? `${state.model} • ${state.serial}` : state.model;
+
+  const otherBox = state.showOther ? `
+    <div style="margin-top:12px;">
+      <textarea id="otherDetails" placeholder="Explain the details..." style="width:100%; min-height:80px; padding:12px; border-radius:8px; border:1px solid #ccc;"></textarea>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="submitOther()">Submit Details</button>
+    </div>` : '';
 
   app.innerHTML = `
     <header>Guided Troubleshooting</header>
@@ -71,7 +82,8 @@ async function renderDiagnostic() {
       <div class="diagnostic-panel">
         <div class="equipment-tag">${equipTag}</div>
         <h1 style="white-space:pre-line;">${step.question}</h1>
-        ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
+        ${options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
+        ${otherBox}
         <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
           ${backButton}
           <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
@@ -91,7 +103,26 @@ async function renderDiagnostic() {
 }
 
 function selectOption(opt) {
+  if (opt === 'Other') {
+    state.showOther = true;
+    renderDiagnostic();
+    return;
+  }
+  state.showOther = false;
   state.history.push({ question: state.currentStep.question, options: [...state.currentStep.options], answer: opt });
+  state.currentStep = null;
+  renderDiagnostic();
+}
+
+function submitOther() {
+  const details = document.getElementById('otherDetails').value.trim();
+  if (!details) { alert('Please enter details.'); return; }
+  state.showOther = false;
+  state.history.push({
+    question: state.currentStep.question,
+    options: [...state.currentStep.options],
+    answer: `Other: ${details}`
+  });
   state.currentStep = null;
   renderDiagnostic();
 }
@@ -100,6 +131,7 @@ function goBack() {
   if (state.history.length > 0) {
     const previous = state.history.pop();
     state.currentStep = { question: previous.question, options: previous.options };
+    state.showOther = false;
     renderDiagnostic();
   }
 }
