@@ -57,16 +57,17 @@ async function renderDiagnostic() {
     <div class="screen">
       <div class="equipment-tag">${state.model} • ${state.serial}</div>
       <h1 style="white-space:pre-line;">${step.question}</h1>
-      ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o}')">${o}</button>`).join('')}
-      <div style="display:flex; gap:10px; margin-top:20px;">
+      ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
+      <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
         ${backButton}
         <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
+        <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
       </div>
     </div>`;
 }
 
 function selectOption(opt) {
-  state.history.push({ answer: opt });
+  state.history.push({ question: state.currentStep.question, answer: opt });
   renderDiagnostic();
 }
 
@@ -75,6 +76,18 @@ function goBack() {
     state.history.pop();
     renderDiagnostic();
   }
+}
+
+function showMapping() {
+  const path = [
+    `Model: ${state.model}`,
+    `Serial: ${state.serial}`,
+    ...state.history.map((h, i) => `${i + 1}. ${h.question || 'Step'} → ${h.answer}`)
+  ];
+
+  const current = state.currentStep ? `\n\nCurrent: ${state.currentStep.question}` : '';
+
+  alert('Diagnostic Path:\n\n' + path.join('\n') + current);
 }
 
 window.addEventListener('hashchange', render);
