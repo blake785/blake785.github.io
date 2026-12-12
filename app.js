@@ -45,8 +45,12 @@ async function getNextStep(history, model, serial) {
 
 async function renderDiagnostic() {
   app.innerHTML = '<header>Guided Troubleshooting</header><div class="screen"><div class="loading"><div class="spinner"></div>Loading...</div></div>';
-  const step = await getNextStep(state.history, state.model, state.serial);
-  state.currentStep = step;
+
+  let step = state.currentStep;
+  if (!step) {
+    step = await getNextStep(state.history, state.model, state.serial);
+    state.currentStep = step;
+  }
 
   const backButton = state.history.length > 0
     ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>`
@@ -67,13 +71,22 @@ async function renderDiagnostic() {
 }
 
 function selectOption(opt) {
-  state.history.push({ question: state.currentStep.question, answer: opt });
+  state.history.push({
+    question: state.currentStep.question,
+    options: [...state.currentStep.options],
+    answer: opt
+  });
+  state.currentStep = null;
   renderDiagnostic();
 }
 
 function goBack() {
   if (state.history.length > 0) {
-    state.history.pop();
+    const previous = state.history.pop();
+    state.currentStep = {
+      question: previous.question,
+      options: previous.options
+    };
     renderDiagnostic();
   }
 }
@@ -82,11 +95,9 @@ function showMapping() {
   const path = [
     `Model: ${state.model}`,
     `Serial: ${state.serial}`,
-    ...state.history.map((h, i) => `${i + 1}. ${h.question || 'Step'} → ${h.answer}`)
+    ...state.history.map((h, i) => `${i + 1}. ${h.question} → ${h.answer}`)
   ];
-
   const current = state.currentStep ? `\n\nCurrent: ${state.currentStep.question}` : '';
-
   alert('Diagnostic Path:\n\n' + path.join('\n') + current);
 }
 
