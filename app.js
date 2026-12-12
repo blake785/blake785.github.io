@@ -47,19 +47,34 @@ async function renderDiagnostic() {
   app.innerHTML = '<header>Guided Troubleshooting</header><div class="screen"><div class="loading"><div class="spinner"></div>Loading...</div></div>';
   const step = await getNextStep(state.history, state.model, state.serial);
   state.currentStep = step;
+
+  const backButton = state.history.length > 0
+    ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>`
+    : '';
+
   app.innerHTML = `
     <header>Guided Troubleshooting</header>
     <div class="screen">
       <div class="equipment-tag">${state.model} • ${state.serial}</div>
       <h1 style="white-space:pre-line;">${step.question}</h1>
       ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o}')">${o}</button>`).join('')}
-      <button class="btn btn-secondary" style="margin-top:20px;" onclick="location.hash='#home'">Start Over</button>
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        ${backButton}
+        <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
+      </div>
     </div>`;
 }
 
 function selectOption(opt) {
   state.history.push({ answer: opt });
   renderDiagnostic();
+}
+
+function goBack() {
+  if (state.history.length > 0) {
+    state.history.pop();
+    renderDiagnostic();
+  }
 }
 
 window.addEventListener('hashchange', render);
