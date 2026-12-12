@@ -1,4 +1,4 @@
-let state = { model: '', serial: '', homeowner: '', manufacturer: '', history: [], currentStep: null };
+let state = { model: '', serial: '', homeowner: '', manufacturer: '', history: [], currentStep: null, warrantyInfo: '' };
 const app = document.getElementById('app');
 
 function render() {
@@ -12,13 +12,10 @@ function renderHome() {
     <div class="screen">
       <h1>Equipment Information</h1>
       <p class="subtitle">Enter the model number to begin. Serial is optional but improves accuracy and enables warranty lookup.</p>
-
       <label class="field-label">Model Number</label>
       <input id="model" placeholder="e.g. GSXC160481" autocomplete="off" />
-
       <label class="field-label">Serial Number <span class="optional">(optional)</span></label>
       <input id="serial" placeholder="e.g. 2302058583" autocomplete="off" />
-
       <button class="btn btn-primary" onclick="startDiagnostic()">Start Guided Diagnostic</button>
     </div>`;
 }
@@ -27,7 +24,6 @@ function startDiagnostic() {
   state.model = document.getElementById('model').value.trim().toUpperCase();
   state.serial = document.getElementById('serial').value.trim().toUpperCase();
   if (!state.model) { alert('Please enter a model number.'); return; }
-
   if (state.serial) {
     state.homeowner = prompt("Homeowner's Last Name (for ECMDI warranty):") || '';
     state.manufacturer = prompt("Manufacturer (e.g. Goodman, Daikin, Amana):") || '';
@@ -35,9 +31,9 @@ function startDiagnostic() {
     state.homeowner = '';
     state.manufacturer = '';
   }
-
   state.history = [];
   state.currentStep = null;
+  state.warrantyInfo = '';
   window.location.hash = '#diagnostic';
 }
 
@@ -47,13 +43,7 @@ async function getNextStep(history, model, serial) {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        model, 
-        serial, 
-        homeowner: state.homeowner, 
-        manufacturer: state.manufacturer,
-        history 
-      })
+      body: JSON.stringify({ model, serial, homeowner: state.homeowner, manufacturer: state.manufacturer, history })
     });
     if (!res.ok) throw new Error();
     return await res.json();
@@ -67,40 +57,41 @@ async function getNextStep(history, model, serial) {
 
 async function renderDiagnostic() {
   app.innerHTML = '<header>Guided Troubleshooting</header><div class="screen"><div class="loading"><div class="spinner"></div>Analyzing...</div></div>';
-
   let step = state.currentStep;
   if (!step) {
     step = await getNextStep(state.history, state.model, state.serial);
     state.currentStep = step;
   }
-
-  const backButton = state.history.length > 0
-    ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>`
-    : '';
-
+  const backButton = state.history.length > 0 ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>` : '';
   const equipTag = state.serial ? `${state.model} • ${state.serial}` : state.model;
 
   app.innerHTML = `
     <header>Guided Troubleshooting</header>
-    <div class="screen">
-      <div class="equipment-tag">${equipTag}</div>
-      <h1 style="white-space:pre-line;">${step.question}</h1>
-      ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
-      <div style="display:flex; gap:10px; margin-top:24px; flex-wrap:wrap;">
-        ${backButton}
-        <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
-        <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
-        <button class="btn btn-secondary" onclick="showWarranty()">Warranty</button>
+    <div class="layout">
+      <div class="diagnostic-panel">
+        <div class="equipment-tag">${equipTag}</div>
+        <h1 style="white-space:pre-line;">${step.question}</h1>
+        ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
+        <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap;">
+          ${backButton}
+          <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
+          <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
+          <button class="btn btn-secondary" onclick="showWarranty()">Warranty</button>
+        </div>
+      </div>
+      <div class="chat-panel">
+        <div class="chat-header">Warranty Info</div>
+        <div class="chat-messages" id="chatMessages">${state.warrantyInfo || '<div class="chat-placeholder">Warranty details will appear here.</div>'}</div>
+        <div class="chat-input">
+          <input id="warrantyNote" placeholder="Add a note..." />
+          <button onclick="addWarrantyNote()">Add</button>
+        </div>
       </div>
     </div>`;
 }
 
 function selectOption(opt) {
-  state.history.push({
-    question: state.currentStep.question,
-    options: [...state.currentStep.options],
-    answer: opt
-  });
+  state.history.push({ question: state.currentStep.question, options: [...state.currentStep.options], answer: opt });
   state.currentStep = null;
   renderDiagnostic();
 }
@@ -130,16 +121,16 @@ function showWarranty() {
     alert('Enter a serial number to check warranty.');
     return;
   }
-  const info = [
-    `Model: ${state.model}`,
-    `Serial: ${state.serial}`,
-    state.homeowner ? `Homeowner: ${state.homeowner}` : 'Homeowner: (not entered)',
-    state.manufacturer ? `Manufacturer: ${state.manufacturer}` : 'Manufacturer: (not entered)',
-    '',
-    'The Field Diagnostic Bot can run an ECMDI warranty lookup with this information.',
-    'Tap an option in the diagnostic flow or ask the bot directly.'
-  ].join('\n');
-  alert(info);
+  const info = `<div class="chat-msg"><strong>Warranty Lookup</strong><br>Model: ${state.model}<br>Serial: ${state.serial}<br>${state.homeowner ? 'Homeowner: ' + state.homeowner + '<br>' : ''}${state.manufacturer ? 'Manufacturer: ' + state.manufacturer + '<br>' : ''}<em>ECMDI lookup can be run by the Field Diagnostic Bot.</em></div>`;
+  state.warrantyInfo = info + (state.warrantyInfo || '');
+  renderDiagnostic();
+}
+
+function addWarrantyNote() {
+  const note = document.getElementById('warrantyNote').value.trim();
+  if (!note) return;
+  state.warrantyInfo = `<div class="chat-msg">${note}</div>` + (state.warrantyInfo || '');
+  renderDiagnostic();
 }
 
 window.addEventListener('hashchange', render);
