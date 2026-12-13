@@ -83,6 +83,11 @@ async function renderDiagnostic() {
       <div class="equipment-tag">${equipTag}</div>
       <h1 style="white-space:pre-line;">${step.question}</h1>
       ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
+      <div id="other-box" style="display:none; margin-top:16px;">
+        <label class="field-label">Explain</label>
+        <input id="other-input" placeholder="Describe the issue or answer" />
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="submitOther()">Submit</button>
+      </div>
       <div style="display:flex; gap:10px; margin-top:24px; flex-wrap:wrap;">
         ${backButton}
         <button class="btn btn-secondary" onclick="refreshCurrent()">Refresh</button>
@@ -96,10 +101,37 @@ async function renderDiagnostic() {
 
 function selectOption(opt) {
   if (!state.currentStep) return;
+
+  if (opt.toLowerCase().includes('other')) {
+    const box = document.getElementById('other-box');
+    if (box) {
+      box.style.display = 'block';
+      const input = document.getElementById('other-input');
+      if (input) input.focus();
+    }
+    return;
+  }
+
   state.history.push({
     question: state.currentStep.question,
     options: [...state.currentStep.options],
     answer: opt
+  });
+  state.currentStep = null;
+  renderDiagnostic();
+}
+
+function submitOther() {
+  const input = document.getElementById('other-input');
+  const text = input ? input.value.trim() : '';
+  if (!text) {
+    alert('Please enter an explanation.');
+    return;
+  }
+  state.history.push({
+    question: state.currentStep.question,
+    options: [...state.currentStep.options],
+    answer: `Other: ${text}`
   });
   state.currentStep = null;
   renderDiagnostic();
@@ -206,7 +238,6 @@ function lookupWarranty() {
     return;
   }
 
-  // Placeholder – later this can call a real warranty API
   alert(
     `Warranty Lookup Requested\n\n` +
     `Serial: ${serial}\n` +
