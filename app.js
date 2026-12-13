@@ -1,6 +1,7 @@
 let state = { model: '', serial: '', history: [], currentStep: null, resolvedPart: null };
 const app = document.getElementById('app');
 const SESSIONS_KEY = 'cm_diagnostic_sessions';
+const OWNERS_KEY = 'cm_owner_history';
 
 function render() {
   const hash = window.location.hash || '#home';
@@ -8,6 +9,7 @@ function render() {
   else if (hash === '#summary') renderSummary();
   else if (hash === '#warranty') renderWarrantyForm();
   else if (hash === '#sessions') renderSessions();
+  else if (hash === '#owners') renderOwners();
   else renderHome();
 }
 
@@ -25,9 +27,35 @@ function saveSession() {
   localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions.slice(0, 50)));
 }
 
+function saveOwner() {
+  if (!state.serial) return;
+  const owners = JSON.parse(localStorage.getItem(OWNERS_KEY) || '[]');
+  const entry = {
+    serial: state.serial,
+    model: state.model,
+    lastName: '',
+    date: new Date().toLocaleString()
+  };
+  if (!owners.some(o => o.serial === state.serial)) {
+    owners.unshift(entry);
+    localStorage.setItem(OWNERS_KEY, JSON.stringify(owners.slice(0, 100)));
+  }
+}
+
 function renderHome() {
   app.innerHTML = `
-    <header>Climate Masters Diagnostic</header>
+    <header style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px;">
+      <div style="position:relative;">
+        <button onclick="toggleMenu()" style="background:none; border:none; color:white; font-size:24px; cursor:pointer;">☰</button>
+        <div id="menu" style="display:none; position:absolute; top:40px; left:0; background:white; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,0.15); min-width:220px; z-index:100;">
+          <a href="#warranty" onclick="closeMenu()" style="display:block; padding:12px 16px; color:#1e3a5f; text-decoration:none; border-bottom:1px solid #eee;">Warranty info</a>
+          <a href="#sessions" onclick="closeMenu()" style="display:block; padding:12px 16px; color:#1e3a5f; text-decoration:none; border-bottom:1px solid #eee;">My Sessions</a>
+          <a href="#owners" onclick="closeMenu()" style="display:block; padding:12px 16px; color:#1e3a5f; text-decoration:none;">Serial / Homeowner History</a>
+        </div>
+      </div>
+      <div>Climate Masters Diagnostic</div>
+      <div style="width:24px;"></div>
+    </header>
     <div class="screen">
       <h1>Equipment Information</h1>
       <p class="subtitle">Enter the model number to begin. Serial is optional but improves accuracy.</p>
@@ -39,8 +67,16 @@ function renderHome() {
       <input id="serial" placeholder="e.g. 2302058583" value="${state.serial}" />
 
       <button class="btn btn-primary" onclick="startDiagnostic()">Start Guided Diagnostic</button>
-      <button class="btn btn-secondary" style="margin-top:12px; width:100%;" onclick="location.hash='#sessions'">My Sessions</button>
     </div>`;
+}
+
+function toggleMenu() {
+  const menu = document.getElementById('menu');
+  if (menu) menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+}
+function closeMenu() {
+  const menu = document.getElementById('menu');
+  if (menu) menu.style.display = 'none';
 }
 
 function startDiagnostic() {
@@ -53,6 +89,7 @@ function startDiagnostic() {
   state.history = [];
   state.currentStep = null;
   state.resolvedPart = null;
+  saveOwner();
   window.location.hash = '#diagnostic';
 }
 
@@ -89,6 +126,16 @@ async function renderDiagnostic() {
   }
 
   const step = state.currentStep;
+
+  // Detect end of call
+  if (step.question.toLowerCase().includes('service call complete') ||
+      step.question.toLowerCase().includes('operating normally') ||
+      step.options.some(o => o.toLowerCase().includes('close ticket'))) {
+    saveSession();
+    window.location.hash = '#summary';
+    return;
+  }
+
   const backButton = state.history.length > 0
     ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>`
     : '';
@@ -193,10 +240,6 @@ function renderSummary() {
     ? `<p style="margin-top:16px;"><strong>Part that fixed the issue:</strong> ${state.resolvedPart}</p>`
     : '';
 
-  const warrantyLine = state.serial
-    ? `<p style="margin-top:8px; color:#4b5563;">Warranty checked via East Coast Metal Distributors (ECMDI) for serial ${state.serial}.</p>`
-    : '';
-
   app.innerHTML = `
     <header>Session Complete</header>
     <div class="screen">
@@ -206,7 +249,6 @@ function renderSummary() {
         ${steps || '<p>No steps recorded.</p>'}
       </div>
       ${partLine}
-      ${warrantyLine}
       <div style="display:flex; gap:10px; margin-top:28px; flex-wrap:wrap;">
         <button class="btn btn-primary" onclick="location.hash='#home'">New Diagnostic</button>
         <button class="btn btn-secondary" onclick="location.hash='#sessions'">My Sessions</button>
@@ -237,6 +279,27 @@ function renderSessions() {
     </div>`;
 }
 
+function renderOwners() {
+  const owners = JSON.parse(localStorage.getItem(OWNERS_KEY) || '[]');
+  const list = owners.length
+    ? owners.map(o => `
+        <div style="border:1px solid #e5e7eb; border-radius:10px; padding:14px; margin-bottom:12px; background:white;">
+          <strong>${o.serial}</strong><br>
+          <span style="color:#6b7280; font-size:13px;">${o.model} • ${o.date}</span>
+        </div>
+      `).join('')
+    : '<p style="color:#6b7280;">No serial numbers recorded yet.</p>';
+
+  app.innerHTML = `
+    <header>Serial / Homeowner History</header>
+    <div class="screen">
+      <h1>Recorded Serials</h1>
+      <p class="subtitle">Serial numbers entered on this device.</p>
+      ${list}
+      <button class="btn btn-secondary" style="margin-top:20px; width:100%;" onclick="location.hash='#home'">Back to Home</button>
+    </div>`;
+}
+
 function showMapping() {
   const lines = [
     `Model: ${state.model}`,
@@ -257,7 +320,7 @@ function renderWarrantyForm() {
     <header>Warranty Lookup</header>
     <div class="screen">
       <h1>Check Warranty</h1>
-      <p class="subtitle">Enter the details below. Lookup is prepared for ECMDI integration.</p>
+      <p class="subtitle">Enter the details below.</p>
 
       <label class="field-label">Serial Number</label>
       <input id="w-serial" placeholder="Serial number" value="${state.serial || ''}" />
@@ -296,14 +359,12 @@ function lookupWarranty() {
     return;
   }
 
-  // Ready for real ECMDI / manufacturer API later
   alert(
     `Warranty Lookup Submitted\n\n` +
     `Serial: ${serial}\n` +
     `Homeowner: ${lastName || '(not provided)'}\n` +
     `Manufacturer: ${manufacturer || '(not selected)'}\n\n` +
-    `This request is ready to be sent to East Coast Metal Distributors (ECMDI).\n` +
-    `(Live results will appear here once the lookup service is connected.)`
+    `(Live results will appear here once a warranty service is connected.)`
   );
 }
 
