@@ -146,7 +146,6 @@ input:focus, textarea:focus {
   to { transform: rotate(360deg); }
 }
 
-/* Two-column layout */
 .layout {
   display: flex;
   gap: 20px;
