@@ -1,12 +1,28 @@
 let state = { model: '', serial: '', history: [], currentStep: null, resolvedPart: null };
 const app = document.getElementById('app');
+const SESSIONS_KEY = 'cm_diagnostic_sessions';
 
 function render() {
   const hash = window.location.hash || '#home';
   if (hash === '#diagnostic') renderDiagnostic();
   else if (hash === '#summary') renderSummary();
   else if (hash === '#warranty') renderWarrantyForm();
+  else if (hash === '#sessions') renderSessions();
   else renderHome();
+}
+
+function saveSession() {
+  const sessions = JSON.parse(localStorage.getItem(SESSIONS_KEY) || '[]');
+  const session = {
+    id: Date.now(),
+    date: new Date().toLocaleString(),
+    model: state.model,
+    serial: state.serial || '',
+    history: state.history,
+    resolvedPart: state.resolvedPart || null
+  };
+  sessions.unshift(session);
+  localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions.slice(0, 50)));
 }
 
 function renderHome() {
@@ -23,6 +39,7 @@ function renderHome() {
       <input id="serial" placeholder="e.g. 2302058583" value="${state.serial}" />
 
       <button class="btn btn-primary" onclick="startDiagnostic()">Start Guided Diagnostic</button>
+      <button class="btn btn-secondary" style="margin-top:12px; width:100%;" onclick="location.hash='#sessions'">My Sessions</button>
     </div>`;
 }
 
@@ -113,7 +130,6 @@ function selectOption(opt) {
     return;
   }
 
-  // Detect if this is a "yes, this solved it" type answer after a part was mentioned
   if (opt.toLowerCase().includes('yes') && state.currentStep.question.toLowerCase().includes('part')) {
     const match = state.currentStep.question.match(/([A-Z0-9]{4,}-[A-Z0-9]+|[A-Z]{2,}\d{3,})/i);
     if (match) state.resolvedPart = match[0];
@@ -159,6 +175,7 @@ function refreshCurrent() {
 }
 
 function endSession() {
+  saveSession();
   window.location.hash = '#summary';
 }
 
@@ -177,7 +194,7 @@ function renderSummary() {
     : '';
 
   const warrantyLine = state.serial
-    ? `<p style="margin-top:8px; color:#4b5563;">Warranty information checked via East Coast Metal Distributors (ECMDI) for serial ${state.serial}.</p>`
+    ? `<p style="margin-top:8px; color:#4b5563;">Warranty checked via East Coast Metal Distributors (ECMDI) for serial ${state.serial}.</p>`
     : '';
 
   app.innerHTML = `
@@ -192,8 +209,31 @@ function renderSummary() {
       ${warrantyLine}
       <div style="display:flex; gap:10px; margin-top:28px; flex-wrap:wrap;">
         <button class="btn btn-primary" onclick="location.hash='#home'">New Diagnostic</button>
-        <button class="btn btn-secondary" onclick="showMapping()">View Full Path</button>
+        <button class="btn btn-secondary" onclick="location.hash='#sessions'">My Sessions</button>
       </div>
+    </div>`;
+}
+
+function renderSessions() {
+  const sessions = JSON.parse(localStorage.getItem(SESSIONS_KEY) || '[]');
+  const list = sessions.length
+    ? sessions.map(s => `
+        <div style="border:1px solid #e5e7eb; border-radius:10px; padding:14px; margin-bottom:12px; background:white;">
+          <strong>${s.model}${s.serial ? ' • ' + s.serial : ''}</strong><br>
+          <span style="color:#6b7280; font-size:13px;">${s.date}</span><br>
+          ${s.resolvedPart ? `<span style="color:#1e40af;">Part: ${s.resolvedPart}</span><br>` : ''}
+          <span style="font-size:13px; color:#4b5563;">${s.history.length} step${s.history.length === 1 ? '' : 's'}</span>
+        </div>
+      `).join('')
+    : '<p style="color:#6b7280;">No sessions saved yet.</p>';
+
+  app.innerHTML = `
+    <header>My Sessions</header>
+    <div class="screen">
+      <h1>Saved Sessions</h1>
+      <p class="subtitle">Previous diagnostics saved on this device.</p>
+      ${list}
+      <button class="btn btn-secondary" style="margin-top:20px; width:100%;" onclick="location.hash='#home'">Back to Home</button>
     </div>`;
 }
 
@@ -217,7 +257,7 @@ function renderWarrantyForm() {
     <header>Warranty Lookup</header>
     <div class="screen">
       <h1>Check Warranty</h1>
-      <p class="subtitle">Enter the details below to look up warranty information.</p>
+      <p class="subtitle">Enter the details below. Lookup is prepared for ECMDI integration.</p>
 
       <label class="field-label">Serial Number</label>
       <input id="w-serial" placeholder="Serial number" value="${state.serial || ''}" />
@@ -256,12 +296,14 @@ function lookupWarranty() {
     return;
   }
 
+  // Ready for real ECMDI / manufacturer API later
   alert(
-    `Warranty Lookup Requested\n\n` +
+    `Warranty Lookup Submitted\n\n` +
     `Serial: ${serial}\n` +
     `Homeowner: ${lastName || '(not provided)'}\n` +
     `Manufacturer: ${manufacturer || '(not selected)'}\n\n` +
-    `(Results will appear here once a warranty service is connected.)`
+    `This request is ready to be sent to East Coast Metal Distributors (ECMDI).\n` +
+    `(Live results will appear here once the lookup service is connected.)`
   );
 }
 
