@@ -1,4 +1,4 @@
-let state = { model: '', serial: '', history: [], currentStep: null };
+let state = { model: '', serial: '', history: [], currentStep: null, resolvedPart: null };
 const app = document.getElementById('app');
 
 function render() {
@@ -35,6 +35,7 @@ function startDiagnostic() {
   }
   state.history = [];
   state.currentStep = null;
+  state.resolvedPart = null;
   window.location.hash = '#diagnostic';
 }
 
@@ -85,7 +86,7 @@ async function renderDiagnostic() {
       ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
       <div id="other-box" style="display:none; margin-top:16px;">
         <label class="field-label">Explain</label>
-        <input id="other-input" placeholder="Describe the issue or answer" />
+        <input id="other-input" placeholder="Type here and explain" />
         <button class="btn btn-primary" style="margin-top:12px;" onclick="submitOther()">Submit</button>
       </div>
       <div style="display:flex; gap:10px; margin-top:24px; flex-wrap:wrap;">
@@ -112,6 +113,12 @@ function selectOption(opt) {
     return;
   }
 
+  // Detect if this is a "yes, this solved it" type answer after a part was mentioned
+  if (opt.toLowerCase().includes('yes') && state.currentStep.question.toLowerCase().includes('part')) {
+    const match = state.currentStep.question.match(/([A-Z0-9]{4,}-[A-Z0-9]+|[A-Z]{2,}\d{3,})/i);
+    if (match) state.resolvedPart = match[0];
+  }
+
   state.history.push({
     question: state.currentStep.question,
     options: [...state.currentStep.options],
@@ -125,7 +132,7 @@ function submitOther() {
   const input = document.getElementById('other-input');
   const text = input ? input.value.trim() : '';
   if (!text) {
-    alert('Please enter an explanation.');
+    alert('Please type an explanation.');
     return;
   }
   state.history.push({
@@ -165,6 +172,14 @@ function renderSummary() {
     </div>
   `).join('');
 
+  const partLine = state.resolvedPart
+    ? `<p style="margin-top:16px;"><strong>Part that fixed the issue:</strong> ${state.resolvedPart}</p>`
+    : '';
+
+  const warrantyLine = state.serial
+    ? `<p style="margin-top:8px; color:#4b5563;">Warranty information checked via East Coast Metal Distributors (ECMDI) for serial ${state.serial}.</p>`
+    : '';
+
   app.innerHTML = `
     <header>Session Complete</header>
     <div class="screen">
@@ -173,6 +188,8 @@ function renderSummary() {
       <div class="history" style="margin-top:16px;">
         ${steps || '<p>No steps recorded.</p>'}
       </div>
+      ${partLine}
+      ${warrantyLine}
       <div style="display:flex; gap:10px; margin-top:28px; flex-wrap:wrap;">
         <button class="btn btn-primary" onclick="location.hash='#home'">New Diagnostic</button>
         <button class="btn btn-secondary" onclick="showMapping()">View Full Path</button>
@@ -187,6 +204,7 @@ function showMapping() {
     ...state.history.map((h, i) => `${i + 1}. ${h.question} → ${h.answer}`)
   ];
   if (state.currentStep) lines.push(`\nCurrent: ${state.currentStep.question}`);
+  if (state.resolvedPart) lines.push(`\nPart used: ${state.resolvedPart}`);
   alert('Diagnostic Path:\n\n' + lines.join('\n'));
 }
 
