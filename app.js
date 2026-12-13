@@ -4,6 +4,7 @@ const app = document.getElementById('app');
 function render() {
   const hash = window.location.hash || '#home';
   if (hash === '#diagnostic') renderDiagnostic();
+  else if (hash === '#summary') renderSummary();
   else renderHome();
 }
 
@@ -84,6 +85,7 @@ async function renderDiagnostic() {
       <div style="display:flex; gap:10px; margin-top:24px; flex-wrap:wrap;">
         ${backButton}
         <button class="btn btn-secondary" onclick="refreshCurrent()">Refresh</button>
+        <button class="btn btn-secondary" onclick="endSession()">End Session</button>
         <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
         <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
         <button class="btn btn-secondary" onclick="showWarranty()">Warranty</button>
@@ -113,8 +115,36 @@ function goBack() {
 }
 
 function refreshCurrent() {
-  // Re-render the current step without changing history or progress
   renderDiagnostic();
+}
+
+function endSession() {
+  window.location.hash = '#summary';
+}
+
+function renderSummary() {
+  const equipTag = state.serial ? `${state.model} • ${state.serial}` : state.model;
+  const steps = state.history.map((h, i) => `
+    <div class="history-item">
+      <strong>Step ${i + 1}</strong><br>
+      <span class="q">${h.question}</span><br>
+      <span class="a">→ ${h.answer}</span>
+    </div>
+  `).join('');
+
+  app.innerHTML = `
+    <header>Session Complete</header>
+    <div class="screen">
+      <div class="equipment-tag">${equipTag}</div>
+      <h1>Diagnostic Summary</h1>
+      <div class="history" style="margin-top:16px;">
+        ${steps || '<p>No steps recorded.</p>'}
+      </div>
+      <div style="display:flex; gap:10px; margin-top:28px; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="location.hash='#home'">New Diagnostic</button>
+        <button class="btn btn-secondary" onclick="showMapping()">View Full Path</button>
+      </div>
+    </div>`;
 }
 
 function showMapping() {
