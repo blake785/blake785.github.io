@@ -1,8 +1,20 @@
-let state = { model: '', serial: '', homeowner: '', manufacturer: '', history: [], currentStep: null, warrantyInfo: '', showOther: false };
+let state = { 
+  model: '', serial: '', homeowner: '', manufacturer: '', 
+  history: [], currentStep: null, warrantyInfo: '', showOther: false,
+  sessionSummary: '', sessionTranscript: ''
+};
 const app = document.getElementById('app');
 
+const manufacturers = [
+  'Goodman', 'Amana', 'Daikin', 'Rheem', 'Ruud', 'Carrier', 
+  'Bryant', 'Payne', 'Trane', 'American Standard', 'Lennox', 
+  'York', 'Gree', 'Mitsubishi', 'Fujitsu', 'Other'
+];
+
 function render() {
-  if (window.location.hash === '#diagnostic') renderDiagnostic();
+  const hash = window.location.hash;
+  if (hash === '#diagnostic') renderDiagnostic();
+  else if (hash === '#complete') renderComplete();
   else renderHome();
 }
 
@@ -16,25 +28,42 @@ function renderHome() {
       <input id="model" placeholder="e.g. GSXC160481" autocomplete="off" />
       <label class="field-label">Serial Number <span class="optional">(optional)</span></label>
       <input id="serial" placeholder="e.g. 2302058583" autocomplete="off" />
+      <div id="extraFields" style="display:none;">
+        <label class="field-label">Homeowner's Last Name</label>
+        <input id="homeowner" placeholder="Last name" autocomplete="off" />
+        <label class="field-label">Manufacturer</label>
+        <select id="manufacturer">
+          <option value="">Select manufacturer...</option>
+          ${manufacturers.map(m => `<option value="${m}">${m}</option>`).join('')}
+        </select>
+      </div>
       <button class="btn btn-primary" onclick="startDiagnostic()">Start Guided Diagnostic</button>
     </div>`;
+
+  document.getElementById('serial').addEventListener('input', (e) => {
+    document.getElementById('extraFields').style.display = e.target.value.trim() ? 'block' : 'none';
+  });
 }
 
 function startDiagnostic() {
   state.model = document.getElementById('model').value.trim().toUpperCase();
   state.serial = document.getElementById('serial').value.trim().toUpperCase();
   if (!state.model) { alert('Please enter a model number.'); return; }
+
   if (state.serial) {
-    state.homeowner = prompt("Homeowner's Last Name (for ECMDI warranty):") || '';
-    state.manufacturer = prompt("Manufacturer (e.g. Goodman, Daikin, Amana):") || '';
+    state.homeowner = document.getElementById('homeowner')?.value.trim() || '';
+    state.manufacturer = document.getElementById('manufacturer')?.value || '';
   } else {
     state.homeowner = '';
     state.manufacturer = '';
   }
+
   state.history = [];
   state.currentStep = null;
   state.warrantyInfo = '';
   state.showOther = false;
+  state.sessionSummary = '';
+  state.sessionTranscript = '';
   window.location.hash = '#diagnostic';
 }
 
@@ -87,6 +116,7 @@ async function renderDiagnostic() {
           <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
           <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
           <button class="btn btn-secondary" onclick="showWarranty()">Warranty</button>
+          <button class="btn btn-primary" onclick="endSession()">End Session</button>
         </div>
       </div>
       <div class="chat-panel">
@@ -181,6 +211,60 @@ function addWarrantyNote() {
   if (!note) return;
   state.warrantyInfo = `<div class="chat-msg">${note}</div>` + (state.warrantyInfo || '');
   renderDiagnostic();
+}
+
+async function endSession() {
+  app.innerHTML = '<header>Session Complete</header><div class="screen"><div class="loading"><div class="spinner"></div>Generating summary...</div></div>';
+
+  const transcript = [
+    `Model: ${state.model}`,
+    state.serial ? `Serial: ${state.serial}` : 'Serial: (not entered)',
+    state.homeowner ? `Homeowner: ${state.homeowner}` : '',
+    state.manufacturer ? `Manufacturer: ${state.manufacturer}` : '',
+    '',
+    '--- Session Steps ---',
+    ...state.history.map((h, i) => `${i + 1}. Q: ${h.question}\n   A: ${h.answer}`)
+  ].filter(Boolean).join('\n');
+
+  state.sessionTranscript = transcript;
+
+  try {
+    const res = await fetch('https://cm-diagnostic-ai.blake-b48.workers.dev/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'end',
+        model: state.model,
+        serial: state.serial,
+        homeowner: state.homeowner,
+        manufacturer: state.manufacturer,
+        history: state.history
+      })
+    });
+    const data = await res.json();
+    state.sessionSummary = data.summary || 'Unable to generate detailed summary.';
+  } catch {
+    state.sessionSummary = 'Summary generation failed. Review the transcript below.';
+  }
+
+  window.location.hash = '#complete';
+}
+
+function renderComplete() {
+  app.innerHTML = `
+    <header>Session Complete</header>
+    <div class="screen">
+      <h1>Diagnostic Summary</h1>
+      <div class="summary-box">
+        <h2>Analysis</h2>
+        <pre style="white-space:pre-wrap; font-family:inherit; line-height:1.5;">${state.sessionSummary}</pre>
+      </div>
+      <div class="summary-box" style="margin-top:24px;">
+        <h2>Full Session Transcript</h2>
+        <pre style="white-space:pre-wrap; font-family:inherit; line-height:1.5; font-size:14px;">${state.sessionTranscript}</pre>
+      </div>
+      <button class="btn btn-primary" style="margin-top:24px;" onclick="location.hash='#home'">Start New Session</button>
+    </div>`;
 }
 
 window.addEventListener('hashchange', render);
