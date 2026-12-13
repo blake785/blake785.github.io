@@ -64,9 +64,7 @@ async function renderDiagnostic() {
     state.currentStep = step;
   }
 
-  // Always add "Other" if it isn't already there
   const options = step.options.includes('Other') ? step.options : [...step.options, 'Other'];
-
   const backButton = state.history.length > 0 ? `<button class="btn btn-secondary" onclick="goBack()">← Back</button>` : '';
   const equipTag = state.serial ? `${state.model} • ${state.serial}` : state.model;
 
@@ -148,13 +146,33 @@ function showMapping() {
   alert('Diagnostic Path:\n\n' + path.join('\n') + current);
 }
 
-function showWarranty() {
+async function showWarranty() {
   if (!state.serial) {
     alert('Enter a serial number to check warranty.');
     return;
   }
-  const info = `<div class="chat-msg"><strong>Warranty Lookup</strong><br>Model: ${state.model}<br>Serial: ${state.serial}<br>${state.homeowner ? 'Homeowner: ' + state.homeowner + '<br>' : ''}${state.manufacturer ? 'Manufacturer: ' + state.manufacturer + '<br>' : ''}<em>ECMDI lookup can be run by the Field Diagnostic Bot.</em></div>`;
-  state.warrantyInfo = info + (state.warrantyInfo || '');
+
+  state.warrantyInfo = '<div class="chat-msg">Checking ECMDI warranty...</div>' + (state.warrantyInfo || '');
+  renderDiagnostic();
+
+  try {
+    const res = await fetch('https://cm-diagnostic-ai.blake-b48.workers.dev/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'warranty',
+        model: state.model,
+        serial: state.serial,
+        homeowner: state.homeowner,
+        manufacturer: state.manufacturer
+      })
+    });
+    const data = await res.json();
+    const result = data.warranty || 'No warranty information returned.';
+    state.warrantyInfo = `<div class="chat-msg"><strong>ECMDI Warranty</strong><br>${result.replace(/\n/g, '<br>')}</div>` + state.warrantyInfo.replace('Checking ECMDI warranty...', '');
+  } catch (err) {
+    state.warrantyInfo = `<div class="chat-msg">Error checking warranty. Try again.</div>` + state.warrantyInfo;
+  }
   renderDiagnostic();
 }
 
