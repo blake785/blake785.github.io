@@ -13,10 +13,13 @@ function renderHome() {
     <div class="screen">
       <h1>Equipment Information</h1>
       <p class="subtitle">Enter the model number to begin. Serial is optional but improves accuracy.</p>
+
       <label class="field-label">Model Number</label>
       <input id="model" placeholder="e.g. GSXC160481" value="${state.model}" />
+
       <label class="field-label">Serial Number <span class="optional">(optional)</span></label>
       <input id="serial" placeholder="e.g. 2302058583" value="${state.serial}" />
+
       <button class="btn btn-primary" onclick="startDiagnostic()">Start Guided Diagnostic</button>
     </div>`;
 }
@@ -24,7 +27,10 @@ function renderHome() {
 function startDiagnostic() {
   state.model = document.getElementById('model').value.trim().toUpperCase();
   state.serial = document.getElementById('serial').value.trim().toUpperCase();
-  if (!state.model) { alert('Please enter a model number.'); return; }
+  if (!state.model) {
+    alert('Please enter a model number.');
+    return;
+  }
   state.history = [];
   state.currentStep = null;
   window.location.hash = '#diagnostic';
@@ -36,7 +42,11 @@ async function getNextStep(history, model, serial) {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, serial, history: history.map(h => ({ question: h.question, answer: h.answer })) })
+      body: JSON.stringify({
+        model,
+        serial,
+        history: history.map(h => ({ question: h.question, answer: h.answer }))
+      })
     });
     if (!res.ok) throw new Error('API error');
     const data = await res.json();
@@ -73,6 +83,7 @@ async function renderDiagnostic() {
       ${step.options.map(o => `<button class="option-btn" onclick="selectOption('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('')}
       <div style="display:flex; gap:10px; margin-top:24px; flex-wrap:wrap;">
         ${backButton}
+        <button class="btn btn-secondary" onclick="refreshCurrent()">Refresh</button>
         <button class="btn btn-secondary" onclick="location.hash='#home'">Start Over</button>
         <button class="btn btn-secondary" onclick="showMapping()">Mapping</button>
         <button class="btn btn-secondary" onclick="showWarranty()">Warranty</button>
@@ -98,6 +109,11 @@ function goBack() {
     question: previous.question,
     options: previous.options
   };
+  renderDiagnostic();
+}
+
+function refreshCurrent() {
+  // Re-render the current step without changing history or progress
   renderDiagnostic();
 }
 
