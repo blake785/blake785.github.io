@@ -5,6 +5,7 @@ function render() {
   const hash = window.location.hash || '#home';
   if (hash === '#diagnostic') renderDiagnostic();
   else if (hash === '#summary') renderSummary();
+  else if (hash === '#warranty') renderWarrantyForm();
   else renderHome();
 }
 
@@ -158,11 +159,61 @@ function showMapping() {
 }
 
 function showWarranty() {
-  if (!state.serial) {
-    alert('Enter a serial number to check warranty information.');
+  window.location.hash = '#warranty';
+}
+
+function renderWarrantyForm() {
+  app.innerHTML = `
+    <header>Warranty Lookup</header>
+    <div class="screen">
+      <h1>Check Warranty</h1>
+      <p class="subtitle">Enter the details below to look up warranty information.</p>
+
+      <label class="field-label">Serial Number</label>
+      <input id="w-serial" placeholder="Serial number" value="${state.serial || ''}" />
+
+      <label class="field-label">Homeowner Last Name</label>
+      <input id="w-lastname" placeholder="Last name" />
+
+      <label class="field-label">Manufacturer</label>
+      <select id="w-manufacturer" style="width:100%; padding:14px 16px; font-size:16px; border:1px solid #d1d5db; border-radius:10px; margin-bottom:8px; background:white;">
+        <option value="">Select manufacturer</option>
+        <option value="Goodman">Goodman</option>
+        <option value="Daikin">Daikin</option>
+        <option value="Amana">Amana</option>
+        <option value="Carrier">Carrier</option>
+        <option value="Trane">Trane</option>
+        <option value="Lennox">Lennox</option>
+        <option value="Rheem">Rheem</option>
+        <option value="York">York</option>
+        <option value="Other">Other</option>
+      </select>
+
+      <div style="display:flex; gap:10px; margin-top:24px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="lookupWarranty()">Look Up Warranty</button>
+        <button class="btn btn-secondary" style="flex:1;" onclick="history.back()">Cancel</button>
+      </div>
+    </div>`;
+}
+
+function lookupWarranty() {
+  const serial = document.getElementById('w-serial').value.trim().toUpperCase();
+  const lastName = document.getElementById('w-lastname').value.trim();
+  const manufacturer = document.getElementById('w-manufacturer').value;
+
+  if (!serial) {
+    alert('Please enter a serial number.');
     return;
   }
-  alert(`Warranty lookup\nModel: ${state.model}\nSerial: ${state.serial}\n\n(Details will appear here once a lookup service is connected.)`);
+
+  // Placeholder – later this can call a real warranty API
+  alert(
+    `Warranty Lookup Requested\n\n` +
+    `Serial: ${serial}\n` +
+    `Homeowner: ${lastName || '(not provided)'}\n` +
+    `Manufacturer: ${manufacturer || '(not selected)'}\n\n` +
+    `(Results will appear here once a warranty service is connected.)`
+  );
 }
 
 window.addEventListener('hashchange', render);
